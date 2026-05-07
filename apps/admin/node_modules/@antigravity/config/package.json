@@ -1,0 +1,17 @@
+{
+  "name": "@antigravity/config",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    "./eslint": "./eslint.js",
+    "./tailwind": "./tailwind.config.ts",
+    "./typescript": "./tsconfig.json"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "clean": "echo no-op"
+  },
+  "devDependencies": {
+    "typescript": "^5"
+  }
+}

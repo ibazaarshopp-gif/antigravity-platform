@@ -1,0 +1,467 @@
+// Antigravity Spa Beauty — Prisma schema
+// Run: pnpm db:generate → pnpm db:migrate
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Gender {
+  MALE
+  FEMALE
+  NON_BINARY
+  PREFER_NOT_TO_SAY
+}
+
+enum AppointmentStatus {
+  PENDING
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum TimeBlockType {
+  BREAK
+  HOLIDAY
+  TRAINING
+  PERSONAL
+  UNAVAILABLE
+}
+
+enum PaymentStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum PaymentMethod {
+  CARD
+  CASH
+  GIFT_VOUCHER
+  LOYALTY_POINTS
+  BANK_TRANSFER
+}
+
+enum VoucherStatus {
+  ACTIVE
+  PARTIALLY_USED
+  REDEEMED
+  EXPIRED
+  CANCELLED
+}
+
+enum LoyaltyType {
+  EARNED
+  REDEEMED
+  EXPIRED
+  ADJUSTED
+  BONUS
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  MANAGER
+  STAFF
+}
+
+enum CampaignType {
+  EMAIL
+  SMS
+  SOCIAL_MEDIA
+  IN_STORE
+  MULTI_CHANNEL
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  CANCELLED
+}
+
+enum PromotionType {
+  PERCENTAGE
+  FIXED_AMOUNT
+  FREE_UPGRADE
+  COMPLIMENTARY
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model Client {
+  id               String    @id @default(cuid())
+  email            String    @unique
+  phone            String?
+  firstName        String
+  lastName         String
+  dateOfBirth      DateTime?
+  gender           Gender?
+  avatarUrl        String?
+  notes            String?   @db.Text
+  marketingConsent Boolean   @default(false)
+  loyaltyPoints    Int       @default(0)
+  stripeCustomerId String?   @unique
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+
+  appointments          Appointment[]
+  payments              Payment[]
+  giftVouchersPurchased GiftVoucher[]        @relation("VoucherPurchaser")
+  giftVouchersReceived  GiftVoucher[]        @relation("VoucherRecipient")
+  loyaltyTransactions   LoyaltyTransaction[]
+  reviews               Review[]
+
+  @@index([email])
+  @@index([deletedAt])
+}
+
+model Therapist {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  phone        String?
+  firstName    String
+  lastName     String
+  bio          String?   @db.Text
+  avatarUrl    String?
+  isActive     Boolean   @default(true)
+  workingHours Json?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  skills       TherapistSkill[]
+  appointments Appointment[]
+  timeBlocks   TimeBlock[]
+  reviews      Review[]
+
+  @@index([isActive])
+}
+
+model TherapistSkill {
+  id          String    @id @default(cuid())
+  therapistId String
+  treatmentId String
+  certified   Boolean   @default(false)
+  certifiedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  therapist Therapist @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+  treatment Treatment @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+
+  @@unique([therapistId, treatmentId])
+  @@index([therapistId])
+  @@index([treatmentId])
+}
+
+model TreatmentCategory {
+  id          String     @id @default(cuid())
+  name        String     @unique
+  slug        String     @unique
+  description String?    @db.Text
+  imageUrl    String?
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  treatments Treatment[]
+
+  @@index([slug])
+  @@index([isActive, sortOrder])
+}
+
+model Treatment {
+  id           String    @id @default(cuid())
+  categoryId   String
+  name         String
+  slug         String    @unique
+  description  String?   @db.Text
+  shortDesc    String?
+  imageUrl     String?
+  basePrice    Decimal   @db.Decimal(10, 2)
+  baseDuration Int
+  isActive     Boolean   @default(true)
+  isFeatured   Boolean   @default(false)
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  category        TreatmentCategory @relation(fields: [categoryId], references: [id])
+  options         TreatmentOption[]
+  therapistSkills TherapistSkill[]
+  appointments    Appointment[]
+  reviews         Review[]
+
+  @@index([categoryId])
+  @@index([slug])
+  @@index([isActive, isFeatured])
+}
+
+model TreatmentOption {
+  id          String   @id @default(cuid())
+  treatmentId String
+  name        String
+  duration    Int
+  price       Decimal  @db.Decimal(10, 2)
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  treatment    Treatment     @relation(fields: [treatmentId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@index([treatmentId])
+}
+
+model Appointment {
+  id                String            @id @default(cuid())
+  clientId          String
+  therapistId       String
+  treatmentId       String
+  treatmentOptionId String?
+  promotionId       String?
+  status            AppointmentStatus @default(PENDING)
+  startTime         DateTime
+  endTime           DateTime
+  durationMinutes   Int
+  price             Decimal           @db.Decimal(10, 2)
+  discountAmount    Decimal           @default(0) @db.Decimal(10, 2)
+  totalAmount       Decimal           @db.Decimal(10, 2)
+  depositAmount     Decimal           @default(0) @db.Decimal(10, 2)
+  depositPaid       Boolean           @default(false)
+  notes             String?           @db.Text
+  internalNotes     String?           @db.Text
+  reminderSentAt    DateTime?
+  cancelledAt       DateTime?
+  cancelReason      String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  client          Client           @relation(fields: [clientId], references: [id])
+  therapist       Therapist        @relation(fields: [therapistId], references: [id])
+  treatment       Treatment        @relation(fields: [treatmentId], references: [id])
+  treatmentOption TreatmentOption? @relation(fields: [treatmentOptionId], references: [id])
+  promotion       Promotion?       @relation(fields: [promotionId], references: [id])
+  payments        Payment[]
+  review          Review?
+
+  @@index([clientId])
+  @@index([therapistId])
+  @@index([startTime])
+  @@index([status])
+  @@index([therapistId, startTime])
+}
+
+model TimeBlock {
+  id          String        @id @default(cuid())
+  therapistId String
+  startTime   DateTime
+  endTime     DateTime
+  reason      String?
+  type        TimeBlockType @default(UNAVAILABLE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  therapist Therapist @relation(fields: [therapistId], references: [id], onDelete: Cascade)
+
+  @@index([therapistId])
+  @@index([startTime, endTime])
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  clientId        String
+  appointmentId   String?
+  giftVoucherId   String?       @unique
+  amount          Decimal       @db.Decimal(10, 2)
+  currency        String        @default("GBP")
+  status          PaymentStatus @default(PENDING)
+  method          PaymentMethod
+  stripePaymentId String?       @unique
+  stripeRefundId  String?
+  refundAmount    Decimal?      @db.Decimal(10, 2)
+  refundedAt      DateTime?
+  paidAt          DateTime?
+  metadata        Json?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  client      Client       @relation(fields: [clientId], references: [id])
+  appointment Appointment? @relation(fields: [appointmentId], references: [id])
+  giftVoucher GiftVoucher? @relation("VoucherPurchasePayment", fields: [giftVoucherId], references: [id])
+
+  @@index([clientId])
+  @@index([appointmentId])
+  @@index([status])
+}
+
+model GiftVoucher {
+  id             String        @id @default(cuid())
+  code           String        @unique
+  purchaserId    String
+  recipientId    String?
+  recipientEmail String?
+  recipientName  String?
+  initialValue   Decimal       @db.Decimal(10, 2)
+  remainingValue Decimal       @db.Decimal(10, 2)
+  status         VoucherStatus @default(ACTIVE)
+  expiresAt      DateTime
+  redeemedAt     DateTime?
+  message        String?       @db.Text
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  purchaser       Client   @relation("VoucherPurchaser", fields: [purchaserId], references: [id])
+  recipient       Client?  @relation("VoucherRecipient", fields: [recipientId], references: [id])
+  purchasePayment Payment? @relation("VoucherPurchasePayment")
+
+  @@index([code])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+model LoyaltyTransaction {
+  id            String      @id @default(cuid())
+  clientId      String
+  points        Int
+  type          LoyaltyType
+  description   String
+  appointmentId String?
+  expiresAt     DateTime?
+  createdAt     DateTime    @default(now())
+
+  client Client @relation(fields: [clientId], references: [id])
+
+  @@index([clientId])
+  @@index([type])
+}
+
+model AdminUser {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  firstName    String
+  lastName     String
+  role         AdminRole @default(STAFF)
+  passwordHash String
+  lastLoginAt  DateTime?
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  deletedAt    DateTime?
+
+  auditLogs AuditLog[]
+
+  @@index([email])
+  @@index([isActive])
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  adminUserId String
+  action      String
+  entity      String
+  entityId    String
+  before      Json?
+  after       Json?
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  adminUser AdminUser @relation(fields: [adminUserId], references: [id])
+
+  @@index([adminUserId])
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model Campaign {
+  id          String         @id @default(cuid())
+  name        String
+  description String?        @db.Text
+  type        CampaignType
+  status      CampaignStatus @default(DRAFT)
+  startDate   DateTime?
+  endDate     DateTime?
+  metadata    Json?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  promotions Promotion[]
+
+  @@index([status])
+  @@index([startDate, endDate])
+}
+
+model Promotion {
+  id             String        @id @default(cuid())
+  campaignId     String?
+  code           String?       @unique
+  name           String
+  description    String?
+  type           PromotionType
+  discountValue  Decimal       @db.Decimal(10, 2)
+  minSpend       Decimal?      @db.Decimal(10, 2)
+  maxUses        Int?
+  usesCount      Int           @default(0)
+  perClientLimit Int?
+  isActive       Boolean       @default(true)
+  startDate      DateTime?
+  endDate        DateTime?
+  treatmentIds   String[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  campaign     Campaign?     @relation(fields: [campaignId], references: [id])
+  appointments Appointment[]
+
+  @@index([code])
+  @@index([isActive])
+  @@index([startDate, endDate])
+}
+
+model Review {
+  id              String    @id @default(cuid())
+  clientId        String
+  therapistId     String
+  treatmentId     String
+  appointmentId   String    @unique
+  rating          Int
+  therapistRating Int?
+  title           String?
+  body            String?   @db.Text
+  isVerified      Boolean   @default(true)
+  isPublished     Boolean   @default(false)
+  publishedAt     DateTime?
+  replyBody       String?   @db.Text
+  repliedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  client      Client      @relation(fields: [clientId], references: [id])
+  therapist   Therapist   @relation(fields: [therapistId], references: [id])
+  treatment   Treatment   @relation(fields: [treatmentId], references: [id])
+  appointment Appointment @relation(fields: [appointmentId], references: [id])
+
+  @@index([therapistId])
+  @@index([treatmentId])
+  @@index([isPublished])
+  @@index([rating])
+}

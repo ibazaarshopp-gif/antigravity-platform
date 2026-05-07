@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(Start-Process \"C:\\\\Program Files\\\\Docker\\\\Docker\\\\Docker Desktop.exe\"; Write-Host \"Launched\")",
+      "Bash(Get-ChildItem -Path \"D:\\\\Antigravity Nouveau\" -Force)",
+      "Bash(Select-Object Name, PSIsContainer)",
+      "Bash(Format-Table -AutoSize)",
+      "PowerShell(ls \"D:\\\\Antigravity Nouveau\\\\apps\" -Force -Recurse | Where-Object { $_.PSIsContainer } | Select-Object FullName)",
+      "PowerShell(ls \"D:\\\\Antigravity Nouveau\\\\packages\" -Force -Recurse | Where-Object { $_.PSIsContainer } | Select-Object FullName)",
+      "PowerShell(ls \"D:\\\\Antigravity Nouveau\\\\src\" -Force -Recurse | Where-Object { $_.PSIsContainer } | Select-Object FullName)",
+      "PowerShell(ls *)",
+      "PowerShell(Get-ChildItem \"D:\\\\Antigravity Nouveau\\\\src\" -Recurse -Force | Where-Object { !$_.PSIsContainer } | Select-Object FullName)",
+      "Bash(docker info *)",
+      "Bash(Get-ChildItem -Path \"D:\\\\Antigravity Nouveau\\\\apps\\\\admin\" -Directory)",
+      "Bash(Select-Object -ExpandProperty Name)",
+      "PowerShell(Get-ChildItem -Path \"D:\\\\Antigravity Nouveau\\\\packages\\\\database\\\\src\" -Recurse | Select-Object @{Name=\"Path\";Expression={$_.FullName -replace [regex]::Escape\\(\"D:\\\\Antigravity Nouveau\\\\packages\\\\database\\\\src\"\\)}} | ForEach-Object { $_.Path })",
+      "PowerShell(Get-ChildItem -Path \"D:\\\\Antigravity Nouveau\\\\packages\\\\types\\\\src\" -Recurse | Select-Object @{Name=\"Path\";Expression={$_.FullName -replace [regex]::Escape\\(\"D:\\\\Antigravity Nouveau\\\\packages\\\\types\\\\src\"\\)}} | ForEach-Object { $_.Path })",
+      "PowerShell(docker version *)",
+      "PowerShell(cmd /c \"dir C:\\\\Users\\\\IloveMyMom\\\\AppData\\\\Local\\\\Docker\\\\wsl\\\\main\\\\ /a\"; wsl --list --verbose 2>&1)",
+      "Bash(wsl -d docker-desktop -- sh -c \"ps aux 2>/dev/null | grep -E 'docker|containerd' | head -20\")",
+      "Bash(wsl *)",
+      "PowerShell(Stop-Process *)",
+      "PowerShell(wsl -d docker-desktop -- /usr/local/bin/wsl-bootstrap --help 2>&1 | Select-Object -First 30)"
+    ]
+  }
+}
